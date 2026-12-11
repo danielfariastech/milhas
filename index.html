@@ -151,7 +151,10 @@
         <label>Valor da parcela (R$) <input type="number" id="d-parcela" min="0" step="0.01" required></label>
         <label>Nº de parcelas <input type="number" id="d-parcelas" min="1" step="1" value="1" required></label>
         <label>Observações <input type="text" id="d-obs"></label>
-        <div class="acoes"><button class="primary" type="submit">Salvar despesa</button></div>
+        <div class="acoes">
+          <button type="button" class="link" id="d-cancelar" hidden>Cancelar</button>
+          <button class="primary" type="submit" id="d-salvar">Salvar despesa</button>
+        </div>
       </form>
 
       <div class="table-wrap">
@@ -171,7 +174,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // ==== CONFIGURAÇÃO ====
   // Cole aqui a configuração do projeto Firebase de milhas (Configurações do projeto > Seus apps > Web).
@@ -346,6 +349,19 @@
   }
 
   // ==== DESPESAS ====
+  let editandoDespId = null;
+
+  function resetFormDesp() {
+    $("f-desp").reset();
+    $("d-data").value = hoje;
+    $("d-parcelas").value = 1;
+    editandoDespId = null;
+    $("d-salvar").textContent = "Salvar despesa";
+    $("d-cancelar").hidden = true;
+  }
+
+  $("d-cancelar").addEventListener("click", resetFormDesp);
+
   $("f-desp").addEventListener("submit", async e => {
     e.preventDefault();
     const valorParcela = Number($("d-parcela").value);
@@ -354,7 +370,7 @@
       alert("Preencha data, valor da parcela e número de parcelas.");
       return;
     }
-    await addDoc(collection(db, "milhas_despesas"), {
+    const dados = {
       data: $("d-data").value,
       titular: $("d-titular").value,
       categoria: $("d-categoria").value,
@@ -362,12 +378,32 @@
       valorParcela,
       parcelas,
       total: valorParcela * parcelas,
-      obs: $("d-obs").value.trim(),
-      criadoEm: serverTimestamp()
-    });
-    e.target.reset();
-    $("d-data").value = hoje;
-    $("d-parcelas").value = 1;
+      obs: $("d-obs").value.trim()
+    };
+    if (editandoDespId) {
+      await updateDoc(doc(db, "milhas_despesas", editandoDespId), dados);
+    } else {
+      await addDoc(collection(db, "milhas_despesas"), { ...dados, criadoEm: serverTimestamp() });
+    }
+    resetFormDesp();
+  });
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-edit-desp]");
+    if (!b) return;
+    const x = despesas.find(d => d.id === b.dataset.editDesp);
+    if (!x) return;
+    $("d-data").value = x.data || "";
+    $("d-titular").value = x.titular || "";
+    $("d-categoria").value = x.categoria || "Outra";
+    $("d-descricao").value = x.descricao || "";
+    $("d-parcela").value = x.valorParcela ?? "";
+    $("d-parcelas").value = x.parcelas ?? 1;
+    $("d-obs").value = x.obs || "";
+    editandoDespId = x.id;
+    $("d-salvar").textContent = "Atualizar despesa";
+    $("d-cancelar").hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   function renderDesp() {
@@ -381,7 +417,10 @@
           <td class="num">${brl(x.valorParcela)}</td>
           <td class="num">${num(x.parcelas)}</td>
           <td class="num">${brl(x.total)}</td>
-          <td><button class="link danger" data-del="milhas_despesas" data-id="${esc(x.id)}">Excluir</button></td>
+          <td>
+            <button class="link" data-edit-desp="${esc(x.id)}">Editar</button>
+            <button class="link danger" data-del="milhas_despesas" data-id="${esc(x.id)}">Excluir</button>
+          </td>
         </tr>`).join("")
       : `<tr><td colspan="8" class="muted">Nenhuma despesa.</td></tr>`;
   }
