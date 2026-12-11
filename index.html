@@ -380,12 +380,23 @@
       total: valorParcela * parcelas,
       obs: $("d-obs").value.trim()
     };
-    if (editandoDespId) {
-      await updateDoc(doc(db, "milhas_despesas", editandoDespId), dados);
-    } else {
-      await addDoc(collection(db, "milhas_despesas"), { ...dados, criadoEm: serverTimestamp() });
+    const botao = $("d-salvar");
+    botao.disabled = true;
+    botao.textContent = "Salvando...";
+    try {
+      if (editandoDespId) {
+        await updateDoc(doc(db, "milhas_despesas", editandoDespId), dados);
+      } else {
+        await addDoc(collection(db, "milhas_despesas"), { ...dados, criadoEm: serverTimestamp() });
+      }
+      resetFormDesp();
+    } catch (err) {
+      console.error("Erro ao salvar despesa:", err);
+      alert("Não foi possível salvar: " + err.message);
+    } finally {
+      botao.disabled = false;
+      botao.textContent = editandoDespId ? "Atualizar despesa" : "Salvar despesa";
     }
-    resetFormDesp();
   });
 
   document.addEventListener("click", e => {
