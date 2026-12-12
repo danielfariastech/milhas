@@ -118,7 +118,22 @@
         </label>
         <label>Quantidade de milhas <input type="number" id="op-milhas" min="1" step="1" required></label>
         <label>Valor total (R$) <input type="number" id="op-valor" min="0" step="0.01" required></label>
-        <label style="grid-column:span 2">Observações <input type="text" id="op-obs"></label>
+        <label>Forma de pagamento
+          <select id="op-forma">
+            <option>À vista</option>
+            <option>Cartão</option>
+          </select>
+        </label>
+        <label>Cartão
+          <select id="op-cartao">
+            <option>Porto</option>
+            <option>Amazon</option>
+            <option>Inter</option>
+            <option>Outro</option>
+          </select>
+        </label>
+        <label>Nº de parcelas <input type="number" id="op-parcelas" min="1" step="1" value="1" required></label>
+        <label>Observações <input type="text" id="op-obs"></label>
         <div class="acoes"><button class="primary" type="submit">Salvar operação</button></div>
       </form>
 
@@ -320,10 +335,13 @@
       tipo: $("op-tipo").value,
       milhas: Number($("op-milhas").value),
       valor: Number($("op-valor").value),
+      forma: $("op-forma").value,
+      cartao: $("op-forma").value === "Cartão" ? $("op-cartao").value : "",
+      parcelas: Number($("op-parcelas").value) || 1,
       obs: $("op-obs").value.trim(),
       criadoEm: serverTimestamp()
     };
-    if (!reg.data || !reg.programa || !(reg.milhas > 0) || !(reg.valor >= 0)) {
+    if (!reg.data || !reg.programa || !(reg.milhas > 0) || !(reg.valor >= 0) || !(reg.parcelas >= 1)) {
       alert("Preencha data, programa, quantidade de milhas (maior que zero) e valor.");
       return;
     }
@@ -338,7 +356,7 @@
       ? lista.map(x => `<tr>
           <td>${dataBR(x.data)}</td>
           <td>${esc(x.titular)}</td>
-          <td>${esc(x.programa)}</td>
+          <td>${esc(x.programa)}${x.forma === "Cartão" ? `<div class="muted">${esc(x.cartao)} · ${num(x.parcelas || 1)}x</div>` : ""}</td>
           <td>${esc(x.tipo)}</td>
           <td class="num">${num(x.milhas)}</td>
           <td class="num">${brl(x.valor)}</td>
