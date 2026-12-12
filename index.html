@@ -14,11 +14,13 @@
   header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
   h1{font-size:19px;margin:0;font-weight:600}
   h2{font-size:16px;margin:24px 0 10px;font-weight:600}
-  main{max-width:980px;margin:0 auto;padding:20px}
+  main{max-width:1040px;margin:0 auto;padding:20px}
   .muted{color:var(--muted);font-size:13px}
   .hidden{display:none !important}
+  .oculto{display:none !important}
   button{font:inherit;cursor:pointer}
   button.primary{background:var(--accent);color:#fff;border:0;border-radius:4px;padding:9px 16px}
+  button.primary:disabled{opacity:.6;cursor:default}
   button.link{background:none;border:0;color:var(--accent);padding:4px 6px}
   button.link.danger{color:var(--neg)}
   .tabs,.filtros{display:flex;gap:4px;flex-wrap:wrap}
@@ -36,7 +38,7 @@
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .table-wrap{overflow-x:auto}
   form.lancamento{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:18px}
-  form.lancamento .acoes{grid-column:1/-1;display:flex;justify-content:flex-end}
+  form.lancamento .acoes{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;align-items:center}
   label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
   input,select{padding:8px;border:1px solid var(--line);border-radius:4px;font:inherit;color:var(--ink);background:#fff;min-width:0}
   input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -87,22 +89,23 @@
         <div class="card"><span>Despesas</span><strong id="c-despesas">R$ 0,00</strong></div>
         <div class="card"><span>Saldo em caixa</span><strong id="c-saldo">R$ 0,00</strong></div>
       </div>
-      <p class="nota">Saldo em caixa = vendas − compras − despesas. Milhas ainda em estoque não entram no saldo.</p>
+      <p class="nota">Saldo em caixa = vendas − compras − despesas. Transferências não mexem no caixa. Milhas ainda em estoque não entram no saldo.</p>
 
-      <h2>Estoque de milhas</h2>
+      <h2>Estoque por programa</h2>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Programa</th><th class="num">Compradas</th><th class="num">Vendidas</th><th class="num">Em estoque</th></tr>
+            <tr><th>Programa</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Em estoque</th></tr>
           </thead>
           <tbody id="tb-estoque"></tbody>
         </table>
       </div>
+
       <h2>Lotes de compra</h2>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Compra</th><th>Titular</th><th>Programa</th><th class="num">Comprada</th><th class="num">Vendida</th><th class="num">Saldo</th></tr>
+            <tr><th>Entrada</th><th>Titular</th><th>Programa</th><th class="num">Milhas</th><th class="num">Usadas</th><th class="num">Saldo</th></tr>
           </thead>
           <tbody id="tb-lotes"></tbody>
         </table>
@@ -116,24 +119,33 @@
         <label>Titular
           <select id="op-titular" required></select>
         </label>
-        <label>Programa
-          <input list="lista-programas" id="op-programa" required placeholder="Ex.: Livelo">
-        </label>
         <label>Tipo
           <select id="op-tipo" required>
-            <option value="Compra">Compra</option>
-            <option value="Venda">Venda</option>
+            <option>Compra</option>
+            <option>Venda</option>
+            <option>Transferência</option>
           </select>
         </label>
-        <label>Quantidade de milhas <input type="number" id="op-milhas" min="1" step="1" required></label>
-        <label>Valor total (R$) <input type="number" id="op-valor" min="0" step="0.01" required></label>
-        <label>Forma de pagamento
+        <label><span id="txt-programa">Programa</span>
+          <input list="lista-programas" id="op-programa" required placeholder="Ex.: Livelo">
+        </label>
+        <label id="lbl-destino" class="oculto"><span>Programa de destino</span>
+          <input list="lista-programas" id="op-destino" placeholder="Ex.: Smiles">
+        </label>
+        <label><span id="txt-milhas">Quantidade de milhas</span>
+          <input type="number" id="op-milhas" min="1" step="1" required>
+        </label>
+        <label id="lbl-recebidas" class="oculto"><span>Milhas recebidas</span>
+          <input type="number" id="op-recebidas" min="1" step="1">
+        </label>
+        <label id="lbl-valor">Valor total (R$) <input type="number" id="op-valor" min="0" step="0.01" required></label>
+        <label id="lbl-forma">Forma de pagamento
           <select id="op-forma">
             <option>À vista</option>
             <option>Cartão</option>
           </select>
         </label>
-        <label>Cartão
+        <label id="lbl-cartao">Cartão
           <select id="op-cartao">
             <option>Porto</option>
             <option>Amazon</option>
@@ -141,12 +153,15 @@
             <option>Outro</option>
           </select>
         </label>
-        <label>Nº de parcelas <input type="number" id="op-parcelas" min="1" step="1" value="1" required></label>
-        <label id="lbl-origem" class="hidden">Compra de origem
+        <label id="lbl-parcelas">Nº de parcelas <input type="number" id="op-parcelas" min="1" step="1" value="1"></label>
+        <label id="lbl-origem" class="oculto">Lote de origem
           <select id="op-origem"></select>
         </label>
         <label>Observações <input type="text" id="op-obs"></label>
-        <div class="acoes"><button class="primary" type="submit">Salvar operação</button></div>
+        <div class="acoes">
+          <button type="button" class="link" id="op-cancelar" hidden>Cancelar</button>
+          <button class="primary" type="submit" id="op-salvar">Salvar operação</button>
+        </div>
       </form>
 
       <div class="table-wrap">
@@ -202,10 +217,9 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, setDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // ==== CONFIGURAÇÃO ====
-  // Cole aqui a configuração do projeto Firebase de milhas (Configurações do projeto > Seus apps > Web).
   const firebaseConfig = {
     apiKey: "AIzaSyBagpYhVXXEaaiEBlyjSIBUD1Tmb-qhJtA",
     authDomain: "milhas-e4707.firebaseapp.com",
@@ -229,12 +243,15 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dataBR = s => (s ? s.split("-").reverse().join("/") : "");
   const soma = (lista, campo) => lista.reduce((t, x) => t + (Number(x[campo]) || 0), 0);
+  const porData = (a, b) => (a.data || "").localeCompare(b.data || "");
   const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
   let ops = [];
   let despesas = [];
   let filtro = "Todos";
   let unsubs = [];
+  let editandoOpId = null;
+  let editandoDespId = null;
 
   // ==== PREENCHE SELECTS E DATAS ====
   TITULARES.forEach(t => {
@@ -275,7 +292,7 @@
       ops = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderPainel();
       renderOps();
-      atualizarOrigens();
+      atualizarOrigens($("op-origem").value);
     }, err => console.error("Erro ao ler operações:", err)));
 
     unsubs.push(onSnapshot(collection(db, "milhas_despesas"), snap => {
@@ -305,6 +322,169 @@
 
   const filtrar = lista => (filtro === "Todos" ? lista : lista.filter(x => x.titular === filtro));
 
+  // ==== LOTES ====
+  // Cada compra e cada transferência recebida vira um lote de milhas.
+  function lotesDe(lista, ignorarId) {
+    return lista
+      .filter(x => x.tipo === "Compra" || x.tipo === "Transferência")
+      .sort(porData)
+      .map(e => {
+        const ehTransf = e.tipo === "Transferência";
+        const milhasLote = Number(ehTransf ? e.milhasDestino : e.milhas) || 0;
+        const custo = ehTransf ? (Number(e.custoBase) || 0) : (Number(e.valor) || 0);
+        const usado = soma(lista.filter(v => v.origemId === e.id && v.id !== ignorarId), "milhas");
+        return {
+          ...e,
+          milhasLote,
+          custo,
+          usado,
+          saldo: milhasLote - usado,
+          programaLote: ehTransf ? e.programaDestino : e.programa,
+          rotuloLote: ehTransf ? `Transferência de ${e.programa}` : "Compra"
+        };
+      });
+  }
+
+  function calcLotes(titular, programa, ignorarId) {
+    return lotesDe(ops.filter(x => x.titular === titular), ignorarId)
+      .filter(l => l.programaLote === programa);
+  }
+
+  // ==== OPERAÇÕES: FORMULÁRIO ====
+  function ajustarFormOp() {
+    const t = $("op-tipo").value;
+    const compra = t === "Compra";
+    const transf = t === "Transferência";
+    $("lbl-valor").classList.toggle("oculto", transf);
+    $("lbl-forma").classList.toggle("oculto", !compra);
+    $("lbl-cartao").classList.toggle("oculto", !compra);
+    $("lbl-parcelas").classList.toggle("oculto", !compra);
+    $("lbl-destino").classList.toggle("oculto", !transf);
+    $("lbl-recebidas").classList.toggle("oculto", !transf);
+    $("lbl-origem").classList.toggle("oculto", compra);
+    $("txt-programa").textContent = transf ? "Programa de origem" : "Programa";
+    $("txt-milhas").textContent = transf ? "Milhas enviadas" : "Quantidade de milhas";
+    $("op-valor").required = !transf;
+    $("op-destino").required = transf;
+    $("op-recebidas").required = transf;
+    atualizarOrigens($("op-origem").value);
+  }
+
+  function atualizarOrigens(manter) {
+    const t = $("op-tipo").value;
+    const sel = $("op-origem");
+    if (t === "Compra") {
+      sel.innerHTML = "";
+      return;
+    }
+    const lotes = calcLotes($("op-titular").value, $("op-programa").value.trim(), editandoOpId)
+      .filter(l => l.saldo > 0);
+    sel.innerHTML = lotes.length
+      ? lotes.map(l => `<option value="${esc(l.id)}">${dataBR(l.data)} · ${esc(l.rotuloLote)} · saldo ${num(l.saldo)}</option>`).join("")
+      : `<option value="">Nenhum lote com saldo</option>`;
+    if (manter && lotes.some(l => l.id === manter)) sel.value = manter;
+  }
+
+  function resetFormOp() {
+    $("f-op").reset();
+    $("op-data").value = hoje;
+    $("op-parcelas").value = 1;
+    editandoOpId = null;
+    $("op-salvar").textContent = "Salvar operação";
+    $("op-cancelar").hidden = true;
+    ajustarFormOp();
+  }
+
+  $("op-tipo").addEventListener("change", ajustarFormOp);
+  $("op-titular").addEventListener("change", () => atualizarOrigens($("op-origem").value));
+  $("op-programa").addEventListener("input", () => atualizarOrigens($("op-origem").value));
+  $("op-cancelar").addEventListener("click", resetFormOp);
+
+  $("f-op").addEventListener("submit", async e => {
+    e.preventDefault();
+    const tipo = $("op-tipo").value;
+    const milhas = Number($("op-milhas").value);
+    const programa = $("op-programa").value.trim();
+    const reg = {
+      data: $("op-data").value,
+      titular: $("op-titular").value,
+      tipo,
+      programa,
+      milhas,
+      obs: $("op-obs").value.trim()
+    };
+
+    if (!reg.data || !programa || !(milhas > 0)) {
+      alert("Preencha data, programa e quantidade de milhas (maior que zero).");
+      return;
+    }
+
+    if (tipo === "Compra" || tipo === "Venda") {
+      reg.valor = Number($("op-valor").value);
+      if (!(reg.valor >= 0)) {
+        alert("Informe o valor.");
+        return;
+      }
+    }
+
+    if (tipo === "Compra") {
+      reg.forma = $("op-forma").value;
+      reg.cartao = reg.forma === "Cartão" ? $("op-cartao").value : "";
+      reg.parcelas = Number($("op-parcelas").value) || 1;
+    }
+
+    if (tipo === "Venda" || tipo === "Transferência") {
+      const lote = calcLotes(reg.titular, programa, editandoOpId).find(l => l.id === $("op-origem").value);
+      if (!lote) {
+        alert("Escolha o lote de origem. Se não houver nenhum com saldo, lance a compra primeiro.");
+        return;
+      }
+      if (milhas > lote.saldo) {
+        alert(`Essa operação usa ${num(milhas)} milhas, mas o lote escolhido tem saldo de ${num(lote.saldo)}.`);
+        return;
+      }
+      reg.origemId = lote.id;
+
+      if (tipo === "Transferência") {
+        const destino = $("op-destino").value.trim();
+        const recebidas = Number($("op-recebidas").value);
+        if (!destino || destino === programa) {
+          alert("Informe um programa de destino diferente do de origem.");
+          return;
+        }
+        if (!(recebidas > 0)) {
+          alert("Informe a quantidade de milhas recebidas.");
+          return;
+        }
+        reg.programaDestino = destino;
+        reg.milhasDestino = recebidas;
+        reg.custoBase = lote.milhasLote > 0 ? (lote.custo / lote.milhasLote) * milhas : 0;
+      }
+    }
+
+    const botao = $("op-salvar");
+    botao.disabled = true;
+    botao.textContent = "Salvando...";
+    try {
+      if (editandoOpId) {
+        const original = ops.find(o => o.id === editandoOpId);
+        await setDoc(doc(db, "milhas_operacoes", editandoOpId), {
+          ...reg,
+          criadoEm: original?.criadoEm ?? serverTimestamp()
+        });
+      } else {
+        await addDoc(collection(db, "milhas_operacoes"), { ...reg, criadoEm: serverTimestamp() });
+      }
+      resetFormOp();
+    } catch (err) {
+      console.error("Erro ao salvar operação:", err);
+      alert("Não foi possível salvar: " + err.message);
+    } finally {
+      botao.disabled = false;
+      botao.textContent = editandoOpId ? "Atualizar operação" : "Salvar operação";
+    }
+  });
+
   // ==== PAINEL ====
   function renderPainel() {
     const o = filtrar(ops);
@@ -322,134 +502,116 @@
     cs.textContent = brl(saldo);
     cs.className = saldo >= 0 ? "pos" : "neg";
 
-    const programas = [...new Set([...PROGRAMAS, ...o.map(x => x.programa)])].filter(Boolean);
+    const programas = [...new Set([
+      ...PROGRAMAS,
+      ...o.flatMap(x => [x.programa, x.programaDestino]).filter(Boolean)
+    ])];
+
     const linhas = programas.map(p => {
-      const c = soma(o.filter(x => x.programa === p && x.tipo === "Compra"), "milhas");
-      const v = soma(o.filter(x => x.programa === p && x.tipo === "Venda"), "milhas");
-      return { p, c, v, s: c - v };
-    }).filter(l => l.c || l.v);
+      const entradas =
+        soma(o.filter(x => x.tipo === "Compra" && x.programa === p), "milhas") +
+        soma(o.filter(x => x.tipo === "Transferência" && x.programaDestino === p), "milhasDestino");
+      const saidas =
+        soma(o.filter(x => x.tipo === "Venda" && x.programa === p), "milhas") +
+        soma(o.filter(x => x.tipo === "Transferência" && x.programa === p), "milhas");
+      return { p, entradas, saidas, saldo: entradas - saidas };
+    }).filter(l => l.entradas || l.saidas);
 
     $("tb-estoque").innerHTML = linhas.length
       ? linhas.map(l => `<tr>
           <td>${esc(l.p)}</td>
-          <td class="num">${num(l.c)}</td>
-          <td class="num">${num(l.v)}</td>
-          <td class="num ${l.s < 0 ? "neg" : ""}">${num(l.s)}</td>
+          <td class="num">${num(l.entradas)}</td>
+          <td class="num">${num(l.saidas)}</td>
+          <td class="num ${l.saldo < 0 ? "neg" : ""}">${num(l.saldo)}</td>
         </tr>`).join("")
       : `<tr><td colspan="4" class="muted">Nenhuma operação ainda. Lance a primeira em Operações.</td></tr>`;
 
     renderLotes(o);
   }
 
-  // ==== LOTES DE COMPRA ====
-  function calcLotes(titular, programa) {
-    return ops
-      .filter(x => x.tipo === "Compra" && x.titular === titular && x.programa === programa)
-      .sort((a, b) => (a.data || "").localeCompare(b.data || ""))
-      .map(c => {
-        const vendidas = soma(ops.filter(v => v.tipo === "Venda" && v.origemId === c.id), "milhas");
-        return { ...c, vendidas, saldo: (Number(c.milhas) || 0) - vendidas };
-      });
-  }
-
-  function atualizarOrigens() {
-    const ehVenda = $("op-tipo").value === "Venda";
-    $("lbl-origem").classList.toggle("hidden", !ehVenda);
-    if (!ehVenda) return;
-    const lotes = calcLotes($("op-titular").value, $("op-programa").value.trim()).filter(l => l.saldo > 0);
-    $("op-origem").innerHTML = lotes.length
-      ? lotes.map(l => `<option value="${esc(l.id)}">${dataBR(l.data)} · saldo ${num(l.saldo)} milhas</option>`).join("")
-      : `<option value="">Nenhuma compra com saldo para este titular e programa</option>`;
-  }
-
-  $("op-tipo").addEventListener("change", atualizarOrigens);
-  $("op-titular").addEventListener("change", atualizarOrigens);
-  $("op-programa").addEventListener("input", atualizarOrigens);
-
   function renderLotes(o) {
-    const compras = o.filter(x => x.tipo === "Compra").sort((a, b) => (a.data || "").localeCompare(b.data || ""));
-    const linhas = compras.map(c => {
-      const vs = o.filter(v => v.tipo === "Venda" && v.origemId === c.id).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
-      const vend = soma(vs, "milhas");
-      const saldo = (Number(c.milhas) || 0) - vend;
+    const linhas = lotesDe(o).map(l => {
+      const usos = o.filter(v => v.origemId === l.id).sort(porData);
+      const origemTxt = l.tipo === "Transferência" ? `<div class="muted">de ${esc(l.programa)}</div>` : "";
       return `<tr>
-        <td>${dataBR(c.data)}</td>
-        <td>${esc(c.titular)}</td>
-        <td>${esc(c.programa)}</td>
-        <td class="num">${num(c.milhas)}</td>
-        <td class="num">${num(vend)}${vs.map(v => `<div class="muted">${dataBR(v.data)}: ${num(v.milhas)}</div>`).join("")}</td>
-        <td class="num ${saldo < 0 ? "neg" : ""}">${num(saldo)}</td>
+        <td>${dataBR(l.data)}<div class="muted">${esc(l.rotuloLote)}</div></td>
+        <td>${esc(l.titular)}</td>
+        <td>${esc(l.programaLote)}${origemTxt}</td>
+        <td class="num">${num(l.milhasLote)}</td>
+        <td class="num">${num(l.usado)}${usos.map(v => `<div class="muted">${dataBR(v.data)} · ${v.tipo === "Venda" ? "venda" : "transferência para " + esc(v.programaDestino)}: ${num(v.milhas)}</div>`).join("")}</td>
+        <td class="num ${l.saldo < 0 ? "neg" : ""}">${num(l.saldo)}</td>
       </tr>`;
     });
-    const semLote = o.filter(v => v.tipo === "Venda" && !v.origemId);
+
+    const semLote = o.filter(v => (v.tipo === "Venda" || v.tipo === "Transferência") && !v.origemId).sort(porData);
     if (semLote.length) {
       linhas.push(`<tr>
-        <td colspan="3">Vendas sem compra associada</td>
+        <td colspan="3">Saídas sem lote de origem</td>
         <td class="num">—</td>
         <td class="num">${num(soma(semLote, "milhas"))}${semLote.map(v => `<div class="muted">${dataBR(v.data)} · ${esc(v.programa)}: ${num(v.milhas)}</div>`).join("")}</td>
         <td class="num neg">—</td>
       </tr>`);
     }
-    $("tb-lotes").innerHTML = linhas.length ? linhas.join("") : `<tr><td colspan="6" class="muted">Nenhuma compra registrada.</td></tr>`;
+
+    $("tb-lotes").innerHTML = linhas.length
+      ? linhas.join("")
+      : `<tr><td colspan="6" class="muted">Nenhuma compra registrada.</td></tr>`;
   }
 
-  // ==== OPERAÇÕES ====
-  $("f-op").addEventListener("submit", async e => {
-    e.preventDefault();
-    const reg = {
-      data: $("op-data").value,
-      titular: $("op-titular").value,
-      programa: $("op-programa").value.trim(),
-      tipo: $("op-tipo").value,
-      milhas: Number($("op-milhas").value),
-      valor: Number($("op-valor").value),
-      forma: $("op-forma").value,
-      cartao: $("op-forma").value === "Cartão" ? $("op-cartao").value : "",
-      parcelas: Number($("op-parcelas").value) || 1,
-      obs: $("op-obs").value.trim(),
-      criadoEm: serverTimestamp()
-    };
-    if (!reg.data || !reg.programa || !(reg.milhas > 0) || !(reg.valor >= 0) || !(reg.parcelas >= 1)) {
-      alert("Preencha data, programa, quantidade de milhas (maior que zero) e valor.");
-      return;
-    }
-    if (reg.tipo === "Venda") {
-      const lote = calcLotes(reg.titular, reg.programa).find(l => l.id === $("op-origem").value);
-      if (!lote) {
-        alert("Escolha a compra de origem. Se não houver nenhuma com saldo, lance a compra primeiro.");
-        return;
-      }
-      if (reg.milhas > lote.saldo) {
-        alert(`Essa venda tem ${num(reg.milhas)} milhas, mas a compra escolhida tem saldo de ${num(lote.saldo)}.`);
-        return;
-      }
-      reg.origemId = lote.id;
-    }
-    await addDoc(collection(db, "milhas_operacoes"), reg);
-    e.target.reset();
-    $("op-data").value = hoje;
-    atualizarOrigens();
-  });
-
+  // ==== LISTA DE OPERAÇÕES ====
   function renderOps() {
     const lista = [...ops].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
     $("tb-ops").innerHTML = lista.length
-      ? lista.map(x => `<tr>
-          <td>${dataBR(x.data)}</td>
-          <td>${esc(x.titular)}</td>
-          <td>${esc(x.programa)}${x.forma === "Cartão" ? `<div class="muted">${esc(x.cartao)} · ${num(x.parcelas || 1)}x</div>` : ""}</td>
-          <td>${esc(x.tipo)}</td>
-          <td class="num">${num(x.milhas)}</td>
-          <td class="num">${brl(x.valor)}</td>
-          <td>${esc(x.obs)}</td>
-          <td><button class="link danger" data-del="milhas_operacoes" data-id="${esc(x.id)}">Excluir</button></td>
-        </tr>`).join("")
+      ? lista.map(x => {
+          const ehTransf = x.tipo === "Transferência";
+          const programa = ehTransf ? `${esc(x.programa)} → ${esc(x.programaDestino)}` : esc(x.programa);
+          const extra = x.tipo === "Compra" && x.forma === "Cartão"
+            ? `<div class="muted">${esc(x.cartao)} · ${num(x.parcelas || 1)}x</div>` : "";
+          const milhas = ehTransf ? `${num(x.milhas)} → ${num(x.milhasDestino)}` : num(x.milhas);
+          const valor = ehTransf ? "—" : brl(x.valor);
+          return `<tr>
+            <td>${dataBR(x.data)}</td>
+            <td>${esc(x.titular)}</td>
+            <td>${programa}${extra}</td>
+            <td>${esc(x.tipo)}</td>
+            <td class="num">${milhas}</td>
+            <td class="num">${valor}</td>
+            <td>${esc(x.obs)}</td>
+            <td>
+              <button class="link" data-edit-op="${esc(x.id)}">Editar</button>
+              <button class="link danger" data-del="milhas_operacoes" data-id="${esc(x.id)}">Excluir</button>
+            </td>
+          </tr>`;
+        }).join("")
       : `<tr><td colspan="8" class="muted">Nenhum lançamento.</td></tr>`;
   }
 
-  // ==== DESPESAS ====
-  let editandoDespId = null;
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-edit-op]");
+    if (!b) return;
+    const x = ops.find(o => o.id === b.dataset.editOp);
+    if (!x) return;
+    $("op-data").value = x.data || "";
+    $("op-titular").value = x.titular || "";
+    $("op-tipo").value = x.tipo;
+    $("op-programa").value = x.programa || "";
+    $("op-destino").value = x.programaDestino || "";
+    $("op-milhas").value = x.milhas ?? "";
+    $("op-recebidas").value = x.milhasDestino ?? "";
+    $("op-valor").value = x.valor ?? "";
+    $("op-forma").value = x.forma || "À vista";
+    $("op-cartao").value = x.cartao || "Porto";
+    $("op-parcelas").value = x.parcelas ?? 1;
+    $("op-obs").value = x.obs || "";
+    editandoOpId = x.id;
+    $("op-salvar").textContent = "Atualizar operação";
+    $("op-cancelar").hidden = false;
+    ajustarFormOp();
+    atualizarOrigens(x.origemId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 
+  // ==== DESPESAS ====
   function resetFormDesp() {
     $("f-desp").reset();
     $("d-data").value = hoje;
@@ -544,6 +706,9 @@
     if (!confirm("Excluir este lançamento?")) return;
     await deleteDoc(doc(db, b.dataset.del, b.dataset.id));
   });
+
+  // ==== INICIALIZAÇÃO DO FORMULÁRIO DE OPERAÇÕES ====
+  ajustarFormOp();
 </script>
 </body>
 </html>
