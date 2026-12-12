@@ -165,6 +165,7 @@
         <label>Descrição <input type="text" id="d-descricao" placeholder="Ex.: Livelo"></label>
         <label>Valor da parcela (R$) <input type="number" id="d-parcela" min="0" step="0.01" required></label>
         <label>Nº de parcelas <input type="number" id="d-parcelas" min="1" step="1" value="1" required></label>
+        <label>Milhas/pontos comprados <input type="number" id="d-milhas" min="0" step="1" placeholder="Opcional"></label>
         <label>Observações <input type="text" id="d-obs"></label>
         <div class="acoes">
           <button type="button" class="link" id="d-cancelar" hidden>Cancelar</button>
@@ -396,6 +397,7 @@
       valorParcela,
       parcelas,
       total: valorParcela * parcelas,
+      milhas: Number($("d-milhas").value) || 0,
       obs: $("d-obs").value.trim()
     };
     const botao = $("d-salvar");
@@ -429,6 +431,7 @@
     $("d-parcela").value = x.valorParcela ?? "";
     $("d-parcelas").value = x.parcelas ?? 1;
     $("d-obs").value = x.obs || "";
+    $("d-milhas").value = x.milhas || "";
     editandoDespId = x.id;
     $("d-salvar").textContent = "Atualizar despesa";
     $("d-cancelar").hidden = false;
@@ -442,7 +445,7 @@
           <td>${dataBR(x.data)}</td>
           <td>${esc(x.titular)}</td>
           <td>${esc(x.categoria)}</td>
-          <td>${esc(x.descricao)}${x.obs ? `<div class="muted">${esc(x.obs)}</div>` : ""}</td>
+          <td>${esc(x.descricao)}${x.milhas ? `<div class="muted">${num(x.milhas)} milhas/pontos</div>` : ""}${x.obs ? `<div class="muted">${esc(x.obs)}</div>` : ""}</td>
           <td class="num">${brl(x.valorParcela)}</td>
           <td class="num">${num(x.parcelas)}</td>
           <td class="num">${brl(x.total)}</td>
