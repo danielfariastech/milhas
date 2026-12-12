@@ -69,6 +69,7 @@
         <button class="ativa" data-aba="painel">Painel</button>
         <button data-aba="operacoes">Operações</button>
         <button data-aba="despesas">Despesas</button>
+        <button data-aba="cpfs">CPFs</button>
       </nav>
       <button class="link" id="sair">Sair</button>
     </div>
@@ -209,10 +210,47 @@
         </table>
       </div>
     </section>
+      <!-- CPFs -->
+    <section id="aba-cpfs" class="hidden">
+      <form class="lancamento" id="f-cpf">
+        <label>Data da emissão/uso <input type="date" id="cpf-data" required></label>
+        <label>Titular
+          <select id="cpf-titular" required></select>
+        </label>
+        <label>Programa
+          <select id="cpf-programa" required>
+            <option>Smiles</option>
+            <option>Latam Pass</option>
+          </select>
+        </label>
+        <label>CPF (identificação) <input list="lista-cpfs" id="cpf-nome" required placeholder="Ex.: Meu CPF, CPF 2"></label>
+        <label>Observações <input type="text" id="cpf-obs" placeholder="Ex.: GRU-SSA"></label>
+        <div class="acoes"><button class="primary" type="submit" id="cpf-salvar">Registrar uso</button></div>
+      </form>
+
+      <div class="cards" id="cards-cpf"></div>
+
+      <h2>Situação dos CPFs</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Titular</th><th>CPF</th><th>Programa</th><th>Último uso</th><th>Liberado em</th><th>Situação</th></tr></thead>
+          <tbody id="tb-cpf-situacao"></tbody>
+        </table>
+      </div>
+
+      <h2>Histórico de usos</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Titular</th><th>Programa</th><th>CPF</th><th>Observações</th><th></th></tr></thead>
+          <tbody id="tb-cpf-usos"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 </div>
 
 <datalist id="lista-programas"></datalist>
+<datalist id="lista-cpfs"></datalist>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -295,6 +333,11 @@
       atualizarOrigens($("op-origem").value);
     }, err => console.error("Erro ao ler operações:", err)));
 
+    unsubs.push(onSnapshot(collection(db, "milhas_cpf_usos"), snap => {
+      cpfUsos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderCpf();
+    }, err => console.error("Erro ao ler CPFs:", err)));
+
     unsubs.push(onSnapshot(collection(db, "milhas_despesas"), snap => {
       despesas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderPainel();
@@ -311,7 +354,7 @@
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
     const aba = b.dataset.aba;
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("ativa", x === b));
-    ["painel", "operacoes", "despesas"].forEach(a => $("aba-" + a).classList.toggle("hidden", a !== aba));
+    ["painel", "operacoes", "despesas", "cpfs"].forEach(a => $("aba-" + a).classList.toggle("hidden", a !== aba));
   }));
 
   document.querySelectorAll(".filtros button").forEach(b => b.addEventListener("click", () => {
@@ -707,7 +750,130 @@
     await deleteDoc(doc(db, b.dataset.del, b.dataset.id));
   });
 
+  // ==== CONTROLE DE CPFS ====
+  // Smiles: até 26 CPFs por ano-calendário (1 seu + 25), zera em 01/01.
+  // Latam Pass: até 25 CPFs (1 seu + 24); cada CPF fica bloqueado 1 ano a partir da emissão.
+  // Cada titular tem o seu próprio grupo de CPFs.
+  const LIMITE_CPF = { "Smiles": 26, "Latam Pass": 25 };
+  const PROGRAMAS_CPF = ["Smiles", "Latam Pass"];
+  let cpfUsos = [];
+
+  function liberacao(programa, dataUso) {
+    const [y, m, d] = dataUso.split("-");
+    return programa === "Smiles" ? `${Number(y) + 1}-01-01` : `${Number(y) + 1}-${m}-${d}`;
+  }
+
+  function situacaoCpfs(titular, programa) {
+    const anoAtual = hoje.slice(0, 4);
+    const porCpf = {};
+    cpfUsos
+      .filter(u => u.titular === titular && u.programa === programa && u.cpf)
+      .forEach(u => {
+        const atual = porCpf[u.cpf];
+        if (!atual || u.data > atual.data) porCpf[u.cpf] = u;
+      });
+    const lista = Object.values(porCpf).map(u => {
+      const libera = liberacao(programa, u.data);
+      const ativo = programa === "Smiles" ? u.data.slice(0, 4) === anoAtual : libera > hoje;
+      return { cpf: u.cpf, ultimoUso: u.data, liberaEm: libera, ativo };
+    }).sort((a, b) => a.cpf.localeCompare(b.cpf));
+    return { lista, ativos: lista.filter(c => c.ativo), max: LIMITE_CPF[programa] };
+  }
+
+  function renderCpf() {
+    const anoAtual = hoje.slice(0, 4);
+
+    const cards = [];
+    TITULARES.forEach(t => PROGRAMAS_CPF.forEach(p => {
+      const s = situacaoCpfs(t, p);
+      let detalhe;
+      if (p === "Smiles") {
+        detalhe = `${s.max - s.ativos.length} restantes · zera em 01/01/${Number(anoAtual) + 1}`;
+      } else {
+        const proximo = s.ativos.map(c => c.liberaEm).sort()[0];
+        detalhe = `${s.max - s.ativos.length} restantes · ${proximo ? "próximo liberado em " + dataBR(proximo) : "nenhum bloqueado"}`;
+      }
+      cards.push(`<div class="card">
+        <span>${esc(t)} · ${esc(p)}${p === "Smiles" ? " (ano atual)" : " (12 meses)"}</span>
+        <strong>${s.ativos.length} de ${s.max}</strong>
+        <span class="muted">${detalhe}</span>
+      </div>`);
+    }));
+    $("cards-cpf").innerHTML = cards.join("");
+
+    const situacao = [];
+    TITULARES.forEach(t => PROGRAMAS_CPF.forEach(p =>
+      situacaoCpfs(t, p).lista.forEach(c => situacao.push({ ...c, titular: t, programa: p }))
+    ));
+    $("tb-cpf-situacao").innerHTML = situacao.length
+      ? situacao.map(c => `<tr>
+          <td>${esc(c.titular)}</td>
+          <td>${esc(c.cpf)}</td>
+          <td>${esc(c.programa)}</td>
+          <td>${dataBR(c.ultimoUso)}</td>
+          <td>${c.ativo ? dataBR(c.liberaEm) : "—"}</td>
+          <td>${c.ativo ? '<span class="neg">Bloqueado</span>' : "Disponível"}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" class="muted">Nenhum uso registrado.</td></tr>`;
+
+    const usos = [...cpfUsos].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+    $("tb-cpf-usos").innerHTML = usos.length
+      ? usos.map(u => `<tr>
+          <td>${dataBR(u.data)}</td>
+          <td>${esc(u.titular)}</td>
+          <td>${esc(u.programa)}</td>
+          <td>${esc(u.cpf)}</td>
+          <td>${esc(u.obs)}</td>
+          <td><button class="link danger" data-del="milhas_cpf_usos" data-id="${esc(u.id)}">Excluir</button></td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" class="muted">Nenhum uso registrado.</td></tr>`;
+
+    $("lista-cpfs").innerHTML = [...new Set(cpfUsos.map(u => u.cpf).filter(Boolean))]
+      .sort()
+      .map(n => `<option value="${esc(n)}">`)
+      .join("");
+  }
+
+  $("f-cpf").addEventListener("submit", async e => {
+    e.preventDefault();
+    const titular = $("cpf-titular").value;
+    const programa = $("cpf-programa").value;
+    const cpf = $("cpf-nome").value.trim();
+    const data = $("cpf-data").value;
+    if (!data || !cpf) return;
+
+    const st = situacaoCpfs(titular, programa);
+    const jaAtivo = st.lista.find(c => c.cpf === cpf && c.ativo);
+    if (jaAtivo && !confirm(`${cpf} já está bloqueado para ${titular} em ${programa} (último uso ${dataBR(jaAtivo.ultimoUso)}). Registrar mesmo assim?`)) return;
+    if (!jaAtivo && st.ativos.length >= st.max) {
+      alert(`Limite de ${st.max} CPFs atingido para ${titular} em ${programa}.`);
+      return;
+    }
+
+    const botao = $("cpf-salvar");
+    botao.disabled = true;
+    try {
+      await addDoc(collection(db, "milhas_cpf_usos"), {
+        data,
+        titular,
+        programa,
+        cpf,
+        obs: $("cpf-obs").value.trim(),
+        criadoEm: serverTimestamp()
+      });
+      e.target.reset();
+      $("cpf-data").value = hoje;
+    } catch (err) {
+      console.error("Erro ao salvar CPF:", err);
+      alert("Não foi possível salvar: " + err.message);
+    } finally {
+      botao.disabled = false;
+    }
+  });
+
   // ==== INICIALIZAÇÃO DO FORMULÁRIO DE OPERAÇÕES ====
+  TITULARES.forEach(t => $("cpf-titular").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`));
+  $("cpf-data").value = hoje;
   ajustarFormOp();
 </script>
 </body>
