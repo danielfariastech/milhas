@@ -98,6 +98,15 @@
           <tbody id="tb-estoque"></tbody>
         </table>
       </div>
+      <h2>Lotes de compra</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Compra</th><th>Titular</th><th>Programa</th><th class="num">Comprada</th><th class="num">Vendida</th><th class="num">Saldo</th></tr>
+          </thead>
+          <tbody id="tb-lotes"></tbody>
+        </table>
+      </div>
     </section>
 
     <!-- OPERAÇÕES -->
@@ -133,6 +142,9 @@
           </select>
         </label>
         <label>Nº de parcelas <input type="number" id="op-parcelas" min="1" step="1" value="1" required></label>
+        <label id="lbl-origem" class="hidden">Compra de origem
+          <select id="op-origem"></select>
+        </label>
         <label>Observações <input type="text" id="op-obs"></label>
         <div class="acoes"><button class="primary" type="submit">Salvar operação</button></div>
       </form>
@@ -263,6 +275,7 @@
       ops = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderPainel();
       renderOps();
+      atualizarOrigens();
     }, err => console.error("Erro ao ler operações:", err)));
 
     unsubs.push(onSnapshot(collection(db, "milhas_despesas"), snap => {
@@ -324,6 +337,60 @@
           <td class="num ${l.s < 0 ? "neg" : ""}">${num(l.s)}</td>
         </tr>`).join("")
       : `<tr><td colspan="4" class="muted">Nenhuma operação ainda. Lance a primeira em Operações.</td></tr>`;
+
+    renderLotes(o);
+  }
+
+  // ==== LOTES DE COMPRA ====
+  function calcLotes(titular, programa) {
+    return ops
+      .filter(x => x.tipo === "Compra" && x.titular === titular && x.programa === programa)
+      .sort((a, b) => (a.data || "").localeCompare(b.data || ""))
+      .map(c => {
+        const vendidas = soma(ops.filter(v => v.tipo === "Venda" && v.origemId === c.id), "milhas");
+        return { ...c, vendidas, saldo: (Number(c.milhas) || 0) - vendidas };
+      });
+  }
+
+  function atualizarOrigens() {
+    const ehVenda = $("op-tipo").value === "Venda";
+    $("lbl-origem").classList.toggle("hidden", !ehVenda);
+    if (!ehVenda) return;
+    const lotes = calcLotes($("op-titular").value, $("op-programa").value.trim()).filter(l => l.saldo > 0);
+    $("op-origem").innerHTML = lotes.length
+      ? lotes.map(l => `<option value="${esc(l.id)}">${dataBR(l.data)} · saldo ${num(l.saldo)} milhas</option>`).join("")
+      : `<option value="">Nenhuma compra com saldo para este titular e programa</option>`;
+  }
+
+  $("op-tipo").addEventListener("change", atualizarOrigens);
+  $("op-titular").addEventListener("change", atualizarOrigens);
+  $("op-programa").addEventListener("input", atualizarOrigens);
+
+  function renderLotes(o) {
+    const compras = o.filter(x => x.tipo === "Compra").sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+    const linhas = compras.map(c => {
+      const vs = o.filter(v => v.tipo === "Venda" && v.origemId === c.id).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+      const vend = soma(vs, "milhas");
+      const saldo = (Number(c.milhas) || 0) - vend;
+      return `<tr>
+        <td>${dataBR(c.data)}</td>
+        <td>${esc(c.titular)}</td>
+        <td>${esc(c.programa)}</td>
+        <td class="num">${num(c.milhas)}</td>
+        <td class="num">${num(vend)}${vs.map(v => `<div class="muted">${dataBR(v.data)}: ${num(v.milhas)}</div>`).join("")}</td>
+        <td class="num ${saldo < 0 ? "neg" : ""}">${num(saldo)}</td>
+      </tr>`;
+    });
+    const semLote = o.filter(v => v.tipo === "Venda" && !v.origemId);
+    if (semLote.length) {
+      linhas.push(`<tr>
+        <td colspan="3">Vendas sem compra associada</td>
+        <td class="num">—</td>
+        <td class="num">${num(soma(semLote, "milhas"))}${semLote.map(v => `<div class="muted">${dataBR(v.data)} · ${esc(v.programa)}: ${num(v.milhas)}</div>`).join("")}</td>
+        <td class="num neg">—</td>
+      </tr>`);
+    }
+    $("tb-lotes").innerHTML = linhas.length ? linhas.join("") : `<tr><td colspan="6" class="muted">Nenhuma compra registrada.</td></tr>`;
   }
 
   // ==== OPERAÇÕES ====
@@ -346,9 +413,22 @@
       alert("Preencha data, programa, quantidade de milhas (maior que zero) e valor.");
       return;
     }
+    if (reg.tipo === "Venda") {
+      const lote = calcLotes(reg.titular, reg.programa).find(l => l.id === $("op-origem").value);
+      if (!lote) {
+        alert("Escolha a compra de origem. Se não houver nenhuma com saldo, lance a compra primeiro.");
+        return;
+      }
+      if (reg.milhas > lote.saldo) {
+        alert(`Essa venda tem ${num(reg.milhas)} milhas, mas a compra escolhida tem saldo de ${num(lote.saldo)}.`);
+        return;
+      }
+      reg.origemId = lote.id;
+    }
     await addDoc(collection(db, "milhas_operacoes"), reg);
     e.target.reset();
     $("op-data").value = hoje;
+    atualizarOrigens();
   });
 
   function renderOps() {
