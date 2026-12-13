@@ -93,8 +93,8 @@
       </div>
       <p class="nota">Saldo em caixa = vendas − compras − despesas. Transferências não mexem no caixa. Milhas ainda em estoque não entram no saldo.</p>
 
-      <h2>Milhas em estoque</h2>
-      <div class="table-wrap">
+      <h2 id="titulo-estoque">Milhas em estoque</h2>
+      <div class="table-wrap" id="bloco-estoque">
         <table>
           <thead><tr><th>Programa</th><th class="num">Saldo</th></tr></thead>
           <tbody id="tb-estoque"></tbody>
@@ -570,6 +570,10 @@
     $("tb-estoque").innerHTML = emEstoque.length
       ? emEstoque.map(l => `<tr><td>${esc(l.p)}</td><td class="num">${num(l.saldo)}</td></tr>`).join("")
       : `<tr><td colspan="2" class="muted">Nenhuma milha em estoque.</td></tr>`;
+
+    const temSaldo = emEstoque.length > 0;
+    $("titulo-estoque").classList.toggle("hidden", !temSaldo);
+    $("bloco-estoque").classList.toggle("hidden", !temSaldo);
 
     renderLotes(o);
   }
