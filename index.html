@@ -67,6 +67,7 @@
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <nav class="tabs">
         <button class="ativa" data-aba="painel">Painel</button>
+        <button data-aba="lotes">Lotes</button>
         <button data-aba="operacoes">Operações</button>
         <button data-aba="despesas">Despesas</button>
         <button data-aba="cpfs">CPFs</button>
@@ -92,22 +93,21 @@
       </div>
       <p class="nota">Saldo em caixa = vendas − compras − despesas. Transferências não mexem no caixa. Milhas ainda em estoque não entram no saldo.</p>
 
-      <h2>Estoque por programa</h2>
+      <h2>Milhas em estoque</h2>
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr><th>Programa</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Em estoque</th></tr>
-          </thead>
+          <thead><tr><th>Programa</th><th class="num">Saldo</th></tr></thead>
           <tbody id="tb-estoque"></tbody>
         </table>
       </div>
+    </section>
 
-      <h2>Lotes de compra</h2>
+    <!-- LOTES -->
+    <section id="aba-lotes" class="hidden">
+      <p class="muted">Cada compra, e cada transferência recebida, vira um lote. As vendas e transferências apontam para o lote de onde saíram as milhas.</p>
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr><th>Entrada</th><th>Titular</th><th>Programa</th><th class="num">Milhas</th><th class="num">Usadas</th><th class="num">Saldo</th></tr>
-          </thead>
+          <thead><tr><th>Entrada</th><th>Titular</th><th>Programa</th><th class="num">Milhas</th><th class="num">Usadas</th><th class="num">Saldo</th></tr></thead>
           <tbody id="tb-lotes"></tbody>
         </table>
       </div>
@@ -360,7 +360,7 @@
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
     const aba = b.dataset.aba;
     document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("ativa", x === b));
-    ["painel", "operacoes", "despesas", "cpfs"].forEach(a => $("aba-" + a).classList.toggle("hidden", a !== aba));
+    ["painel", "lotes", "operacoes", "despesas", "cpfs"].forEach(a => $("aba-" + a).classList.toggle("hidden", a !== aba));
   }));
 
   document.querySelectorAll(".filtros button").forEach(b => b.addEventListener("click", () => {
@@ -566,14 +566,10 @@
       return { p, entradas, saidas, saldo: entradas - saidas };
     }).filter(l => l.entradas || l.saidas);
 
-    $("tb-estoque").innerHTML = linhas.length
-      ? linhas.map(l => `<tr>
-          <td>${esc(l.p)}</td>
-          <td class="num">${num(l.entradas)}</td>
-          <td class="num">${num(l.saidas)}</td>
-          <td class="num ${l.saldo < 0 ? "neg" : ""}">${num(l.saldo)}</td>
-        </tr>`).join("")
-      : `<tr><td colspan="4" class="muted">Nenhuma operação ainda. Lance a primeira em Operações.</td></tr>`;
+    const emEstoque = linhas.filter(l => l.saldo > 0);
+    $("tb-estoque").innerHTML = emEstoque.length
+      ? emEstoque.map(l => `<tr><td>${esc(l.p)}</td><td class="num">${num(l.saldo)}</td></tr>`).join("")
+      : `<tr><td colspan="2" class="muted">Nenhuma milha em estoque.</td></tr>`;
 
     renderLotes(o);
   }
