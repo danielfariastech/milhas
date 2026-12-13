@@ -224,6 +224,12 @@
           </select>
         </label>
         <label>CPF (identificação) <input list="lista-cpfs" id="cpf-nome" required placeholder="Ex.: Meu CPF, CPF 2"></label>
+        <label>Pagamento
+          <select id="cpf-pago">
+            <option>Pendente</option>
+            <option>Pago</option>
+          </select>
+        </label>
         <label>Observações <input type="text" id="cpf-obs" placeholder="Ex.: GRU-SSA"></label>
         <div class="acoes"><button class="primary" type="submit" id="cpf-salvar">Registrar uso</button></div>
       </form>
@@ -241,7 +247,7 @@
       <h2>Histórico de usos</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Data</th><th>Titular</th><th>Programa</th><th>CPF</th><th>Observações</th><th></th></tr></thead>
+          <thead><tr><th>Data</th><th>Titular</th><th>Programa</th><th>CPF</th><th>Observações</th><th>Pagamento</th><th></th></tr></thead>
           <tbody id="tb-cpf-usos"></tbody>
         </table>
       </div>
@@ -824,6 +830,9 @@
           <td>${esc(u.programa)}</td>
           <td>${esc(u.cpf)}</td>
           <td>${esc(u.obs)}</td>
+          <td>${u.pago ? '<span class="pos">Pago</span>' : '<span class="neg">Pendente</span>'}
+            <button class="link" data-pago="${esc(u.id)}" data-novo="${!u.pago}">${u.pago ? "Desmarcar" : "Marcar como pago"}</button>
+          </td>
           <td><button class="link danger" data-del="milhas_cpf_usos" data-id="${esc(u.id)}">Excluir</button></td>
         </tr>`).join("")
       : `<tr><td colspan="6" class="muted">Nenhum uso registrado.</td></tr>`;
@@ -859,6 +868,7 @@
         programa,
         cpf,
         obs: $("cpf-obs").value.trim(),
+        pago: $("cpf-pago").value === "Pago",
         criadoEm: serverTimestamp()
       });
       e.target.reset();
@@ -869,6 +879,12 @@
     } finally {
       botao.disabled = false;
     }
+  });
+
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-pago]");
+    if (!b) return;
+    await updateDoc(doc(db, "milhas_cpf_usos", b.dataset.pago), { pago: b.dataset.novo === "true" });
   });
 
   // ==== INICIALIZAÇÃO DO FORMULÁRIO DE OPERAÇÕES ====
